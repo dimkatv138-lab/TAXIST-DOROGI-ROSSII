@@ -49,7 +49,7 @@ func _process(delta: float) -> void:
 	if throttle > 0.0:
 		speed = move_toward(speed, MAX_SPEED, ACCELERATION * delta)
 	elif brake > 0.0:
-		speed = move_toward(speed, 0.0, BRAKING * delta)
+		speed = move_toward(speed, -8.0, BRAKING * delta)
 	else:
 		speed = move_toward(speed, 0.0, 2.5 * delta)
 	steering = move_toward(steering, steer, 4.0 * delta)
@@ -62,6 +62,10 @@ func _process(delta: float) -> void:
 		money_label.text = "БАЛАНС: %d ₽" % money
 	if speed_label:
 		speed_label.text = "СКОРОСТЬ  %03d км/ч" % int(abs(speed) * 3.6)
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("interact"):
+		_interact_with_passenger()
 
 func _build_world() -> void:
 	var env := WorldEnvironment.new()
