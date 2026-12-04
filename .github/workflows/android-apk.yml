@@ -1,0 +1,27 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container:
+      image: barichello/godot-ci:4.4.1
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Build Android APK
+        run: |
+          mkdir -p build
+          godot --headless --path . --editor --quit
+          godot --headless --path . --export-debug "Android" build/TAXIST-DOROGI-ROSSII.apk
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: TAXIST-DOROGI-ROSSII-Android
+          path: build/TAXIST-DOROGI-ROSSII.apk
+          if-no-files-found: error
+          retention-days: 14
