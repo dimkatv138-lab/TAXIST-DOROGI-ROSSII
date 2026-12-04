@@ -13,10 +13,25 @@ const ACCELERATION := 10.0
 const BRAKING := 20.0
 
 func _ready() -> void:
+	_setup_input()
 	_build_world()
 	_build_car()
 	_build_camera()
 	_build_ui()
+
+func _setup_input() -> void:
+	var bindings := {
+		"accelerate": KEY_W,
+		"brake": KEY_S,
+		"steer_left": KEY_A,
+		"steer_right": KEY_D
+	}
+	for action in bindings:
+		if not InputMap.has_action(action):
+			InputMap.add_action(action)
+		var event := InputEventKey.new()
+		event.physical_keycode = bindings[action]
+		InputMap.action_add_event(action, event)
 
 func _process(delta: float) -> void:
 	var throttle := Input.get_action_strength("accelerate")
