@@ -7,6 +7,13 @@ var steering := 0.0
 var camera_inside := false
 var speed_label: Label
 var message_label: Label
+var money_label: Label
+var interact_button: Button
+var mission_marker: MeshInstance3D
+var money := 0
+var passenger_onboard := false
+var pickup_position := Vector3(0, 0, -18)
+var destination_position := Vector3(0, 0, -72)
 
 const MAX_SPEED := 24.0
 const ACCELERATION := 10.0
@@ -18,13 +25,15 @@ func _ready() -> void:
 	_build_car()
 	_build_camera()
 	_build_ui()
+	_build_mission()
 
 func _setup_input() -> void:
 	var bindings := {
 		"accelerate": KEY_W,
 		"brake": KEY_S,
 		"steer_left": KEY_A,
-		"steer_right": KEY_D
+		"steer_right": KEY_D,
+		"interact": KEY_E
 	}
 	for action in bindings:
 		if not InputMap.has_action(action):
@@ -48,6 +57,9 @@ func _process(delta: float) -> void:
 		car.rotate_y(-steering * delta * clamp(abs(speed) / 8.0, 0.15, 1.0))
 		car.translate(Vector3.FORWARD * speed * delta)
 	_update_camera(delta)
+	_update_mission()
+	if money_label:
+		money_label.text = "БАЛАНС: %d ₽" % money
 	if speed_label:
 		speed_label.text = "СКОРОСТЬ  %03d км/ч" % int(abs(speed) * 3.6)
 
@@ -130,6 +142,22 @@ func _build_ui() -> void:
 	message_label.position = Vector2(18, 82)
 	message_label.add_theme_font_size_override("font_size", 18)
 	layer.add_child(message_label)
+	money_label = Label.new()
+	money_label.text = "БАЛАНС: 0 ₽"
+	money_label.position = Vector2(18, 125)
+	money_label.add_theme_font_size_override("font_size", 18)
+	layer.add_child(money_label)
+	interact_button = Button.new()
+	interact_button.text = "ЗАБРАТЬ ПАССАЖИРА"
+	interact_button.size = Vector2(190, 58)
+	interact_button.position = Vector2(-205, -195)
+	interact_button.anchor_left = 1.0
+	interact_button.anchor_right = 1.0
+	interact_button.anchor_top = 1.0
+	interact_button.anchor_bottom = 1.0
+	interact_button.disabled = true
+	interact_button.pressed.connect(_interact_with_passenger)
+	layer.add_child(interact_button)
 
 	_add_touch_button(layer, "◀", Vector2(25, -115), "steer_left")
 	_add_touch_button(layer, "▶", Vector2(115, -115), "steer_right")
@@ -184,3 +212,50 @@ func _material(color: Color) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
 	material.albedo_color = color
 	return material
+
+func _build_mission() -> void:
+	mission_marker = MeshInstance3D.new()
+	var marker_mesh := CylinderMesh.new()
+	marker_mesh.top_radius = 1.0
+	marker_mesh.bottom_radius = 1.0
+	marker_mesh.height = 0.25
+	mission_marker.mesh = marker_mesh
+	mission_marker.material_override = _material(Color(0.1, 0.9, 0.25))
+	add_child(mission_marker)
+	mission_marker.position = pickup_position + Vector3(0, 0.5, 0)
+	message_label.text = "ЗАКАЗ: НАЙДИ ПАССАЖИРА"
+
+func _update_mission() -> void:
+	if not car or not mission_marker:
+		return
+	var target := destination_position if passenger_onboard else pickup_position
+	var distance := Vector2(car.global_position.x - target.x, car.global_position.z - target.z).length()
+	var stopped := abs(speed) < 2.0
+	interact_button.disabled = not (distance < 6.0 and stopped)
+	if passenger_onboard:
+		message_label.text = "ДОСТАВЬ КЛИЕНТА • ОСТАНОВИСЬ У ЖЁЛТОЙ МЕТКИ"
+		mission_marker.material_override = _material(Color(1.0, 0.75, 0.05))
+	else:
+		message_label.text = "ЗАБЕРИ ПАССАЖИРА • ОСТАНОВИСЬ У ЗЕЛЁНОЙ МЕТКИ"
+		mission_marker.material_override = _material(Color(0.1, 0.9, 0.25))
+	if distance < 6.0 and stopped:
+		interact_button.text = "ВЫСАДИТЬ КЛИЕНТА" if passenger_onboard else "ЗАБРАТЬ ПАССАЖИРА"
+
+func _interact_with_passenger() -> void:
+	if abs(speed) >= 2.0:
+		return
+	var target := destination_position if passenger_onboard else pickup_position
+	var distance := Vector2(car.global_position.x - target.x, car.global_position.z - target.z).length()
+	if distance >= 6.0:
+		return
+	if not passenger_onboard:
+		passenger_onboard = true
+		mission_marker.position = destination_position + Vector3(0, 0.5, 0)
+		interact_button.text = "ВЫСАДИТЬ КЛИЕНТА"
+	else:
+		passenger_onboard = false
+		money += 450
+		pickup_position = Vector3(0, 0, 55 if money % 900 == 450 else -18)
+		destination_position = Vector3(0, 0, -18 if money % 900 == 450 else -72)
+		mission_marker.position = pickup_position + Vector3(0, 0.5, 0)
+		interact_button.text = "ЗАБРАТЬ ПАССАЖИРА"
